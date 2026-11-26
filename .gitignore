@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+
+# Xcode
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# .NET
+**/bin/
+**/obj/
+**/appsettings.Development.json
+**/appsettings.*.Local.json
+
+# Environment variables and secrets
+.env
+.env.*
+secrets.json

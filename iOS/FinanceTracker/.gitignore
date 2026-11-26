@@ -1,0 +1,22 @@
+# .NET build files
+bin/
+obj/
+
+# IDE
+.vs/
+.idea/
+
+# User files
+*.user
+*.suo
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Development settings
+appsettings.Development.json
+
+# macOS
+.DS_Store
