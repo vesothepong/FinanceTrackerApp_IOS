@@ -1,0 +1,24 @@
+
+# Build output
+bin/
+obj/
+
+# Visual Studio / VS Code
+.vs/
+.vscode/
+
+# User-specific files
+*.user
+*.suo
+
+# Development configuration and secrets
+appsettings.Development.json
+appsettings.*.Local.json
+.env
+.env.*
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
