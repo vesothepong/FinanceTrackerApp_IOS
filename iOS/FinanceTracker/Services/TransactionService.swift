@@ -11,7 +11,7 @@ struct CreateTransactionRequest: Encodable {
 
 struct TransactionService {
 
-    private let baseURL = "http://192.168.22.109:5070"
+    private let baseURL = "http://192.168.22.104:5015"
 
     func createTransaction(
         title: String,
@@ -126,5 +126,40 @@ struct TransactionService {
 
         return try JSONDecoder().decode(TransactionPage.self, from: data)
     }
+
+    func fetchCategories() async throws -> [TransactionCategory] {
+        // 1. Create API URL
+        guard let url = URL(string: "\(baseURL)/api/categories") else {
+            throw URLError(.badURL)
+        }
+
+        // 2. Send GET request
+        let (data, response) = try await URLSession.shared.data(from: url)
+
+        // 3. Check HTTP response
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+
+        guard (200..<300).contains(httpResponse.statusCode) else {
+            let errorMessage = String(data: data, encoding: .utf8)
+                ?? "Unknown server error"
+
+            throw NSError(
+                domain: "CategoryAPI",
+                code: httpResponse.statusCode,
+                userInfo: [
+                    NSLocalizedDescriptionKey: errorMessage
+                ]
+            )
+        }
+
+        // 4. Decode JSON into Swift models
+        return try JSONDecoder().decode(
+            [TransactionCategory].self,
+            from: data
+        )
+    }
+
 
 }
