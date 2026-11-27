@@ -22,13 +22,11 @@ app.MapGet("/api/transactions", async (
 
 //
 app.MapGet("/api/categories", async (
-    LedgerDbContext db,
+    TransactionService transactionService,
     CancellationToken cancellationToken) =>
 {
-    return await db.Categories
-        .OrderBy(c => c.Name)
-        .Select(c => new { c.Id, c.Name, c.Type })
-        .ToListAsync(cancellationToken);
+    return await transactionService.GetCategoriesAsync(
+        cancellationToken);
 });
 
 

@@ -116,5 +116,21 @@ public sealed class TransactionService(LedgerDbContext db)
             hasMore = false
         });
     }
+    
+    public async Task<IResult> GetCategoriesAsync(
+    CancellationToken cancellationToken)
+    {
+        var categories = await db.Categories
+            .OrderBy(c => c.Name)
+            .Select(c => new
+            {
+                c.Id,
+                c.Name,
+                c.Type
+            })
+            .ToListAsync(cancellationToken);
+
+        return Results.Ok(categories);
+    }
 
 }
