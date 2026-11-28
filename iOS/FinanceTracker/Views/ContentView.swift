@@ -13,7 +13,10 @@ struct ContentView: View {
 
     @State private var state: LoadState = .loading
     @State private var retryCount = 0
-
+    
+    @State private var showAddTransaction = false
+    
+    
     var body: some View {
 
         NavigationStack {
@@ -57,14 +60,29 @@ struct ContentView: View {
             }
             .navigationTitle("Transactions")
             .toolbar {
-                        ToolbarItem(placement: .bottomBar) {
-                            Button("Test POST API") {
-                                Task {
-                                    await TransactionService().testConnection()
-                                }
+                    // Add Transaction button
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showAddTransaction = true
+                        } label: {
+                            Image(systemName: "plus")
+                        }
+                    }
+                
+                    ToolbarItem(placement: .bottomBar) {
+                        Button("Test POST API") {
+                            Task {
+                                await TransactionService().testConnection()
                             }
                         }
                     }
+                }
+            .sheet(isPresented: $showAddTransaction, onDismiss: {
+                // Refresh transactions when the form closes
+                retryCount += 1
+            }) {
+                AddTransactionView()
+            }
             .task(id: retryCount) { await loadTransactions() }
         }
 

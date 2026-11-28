@@ -11,7 +11,7 @@ struct CreateTransactionRequest: Encodable {
 
 struct TransactionService {
 
-    private let baseURL = "http://192.168.22.104:5015"
+    private let baseURL = "http://192.168.110.207:5015"
 
     func createTransaction(
         title: String,

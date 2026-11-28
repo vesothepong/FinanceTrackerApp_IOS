@@ -12,6 +12,11 @@ struct AddTransactionView: View {
     @State private var transactionDate = Date()
 
     @State private var categories: [TransactionCategory] = []
+    
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+    @State private var showSuccess = false
+    @State private var isLoadingCategories = false
 
     var body: some View {
         NavigationStack {
@@ -43,6 +48,29 @@ struct AddTransactionView: View {
                         displayedComponents: .date
                     )
                 }
+                
+                Section {
+                    Button {
+                        Task {
+                            await saveTransaction()
+                        }
+                    } label: {
+                        HStack {
+                            Spacer()
+
+                            if isSaving {
+                                ProgressView()
+                                    .padding(.trailing, 8)
+                            }
+
+                            Text(isSaving ? "Saving..." : "Save Transaction")
+                                .fontWeight(.semibold)
+
+                            Spacer()
+                        }
+                    }
+                    .disabled(isSaving)
+                }
 
             }
             .navigationTitle("Add Transaction")
@@ -54,9 +82,77 @@ struct AddTransactionView: View {
                     print("Failed to load categories: \(error.localizedDescription)")
                 }
             }
+            .alert("Success", isPresented: $showSuccess) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text("Transaction saved successfully!")
+            }
+            .alert("Error", isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) {
+                    errorMessage = nil
+                }
+            } message: {
+                Text(errorMessage ?? "Something went wrong.")
+            }
+        }
+        
+    }
+    private func saveTransaction() async {
+
+        // 1. Validate title
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !trimmedTitle.isEmpty else {
+            errorMessage = "Please enter a transaction title."
+            return
+        }
+
+        // 2. Validate amount
+        guard let transactionAmount = Decimal(string: amount),
+              transactionAmount > 0 else {
+            errorMessage = "Please enter a valid amount greater than zero."
+            return
+        }
+
+        // 3. Validate category
+        guard let categoryID = selectedCategoryID else {
+            errorMessage = "Please select a category."
+            return
+        }
+
+        // 4. Format date
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let formattedDate = formatter.string(from: transactionDate)
+
+        // 5. Send transaction to backend
+        isSaving = true
+        defer {
+            isSaving = false
+        }
+
+        do {
+            let result = try await TransactionService().createTransaction(
+                title: trimmedTitle,
+                amount: transactionAmount,
+                categoryId: categoryID,
+                date: formattedDate
+            )
+
+            print("Transaction created successfully: \(result.title)")
+
+            showSuccess = true
+
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 }
+
+
 
 #Preview {
     AddTransactionView()
