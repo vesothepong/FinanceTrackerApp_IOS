@@ -41,4 +41,27 @@ app.MapPost("/api/transactions", async (
 });
 ///
 
+app.MapPut("/api/transactions/{id:guid}", async (
+    Guid id,
+    UpdateTransactionRequest request,
+    TransactionService transactionService,
+    CancellationToken cancellationToken) =>
+{
+    return await transactionService.UpdateAsync(
+        id,
+        request,
+        cancellationToken);
+});
+
+app.MapDelete("/api/transactions/{id:guid}", async (
+    Guid id,
+    TransactionService transactionService,
+    CancellationToken cancellationToken) =>
+{
+    return await transactionService.DeleteAsync(
+        id,
+        cancellationToken);
+});
+
+
 app.Run();

@@ -7,5 +7,6 @@ public record TransactionDto(
     decimal Amount,
     string Type,
     string Category,
+    Guid CategoryId,
     DateOnly Date
 );
