@@ -23,9 +23,17 @@ struct ContentView: View {
         }
         return []
     }
+    private var isCurrentMonth: Bool {
+        Calendar.current.isDate(
+            selectedMonth,
+            equalTo: Date(),
+            toGranularity: .month
+        )
+    }
 
     @State private var state: LoadState = .loading
     @State private var retryCount = 0
+    @State private var refreshError: String?
     
     @State private var showAddTransaction = false
     @State private var selectedFilter: TransactionFilter = .all
@@ -44,7 +52,8 @@ struct ContentView: View {
                     if transactions.isEmpty {
                         ContentUnavailableView(
                             "No transactions",
-                            systemImage: "list.bullet"
+                            systemImage: "list.bullet",
+                            description: Text("Your transactions will appear here.")
                         )
                     } else {
                         List {
@@ -70,6 +79,8 @@ struct ContentView: View {
                                     } label: {
                                         Image(systemName: "chevron.right")
                                     }
+                                    .disabled(isCurrentMonth)
+                                    
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -172,6 +183,9 @@ struct ContentView: View {
                                 }
                             }
                         }
+                        .refreshable {
+                            await loadTransactions(preservingCurrentData: true)
+                        }
                     }
 
                 case .failed(let message):
@@ -195,13 +209,6 @@ struct ContentView: View {
                         }
                     }
                 
-                    ToolbarItem(placement: .bottomBar) {
-                        Button("Test POST API") {
-                            Task {
-                                await TransactionService().testConnection()
-                            }
-                        }
-                    }
                 }
             .sheet(isPresented: $showAddTransaction, onDismiss: {
                 // Refresh transactions when the form closes
@@ -209,22 +216,59 @@ struct ContentView: View {
             }) {
                 AddTransactionView()
             }
-            .task(id: retryCount) { await loadTransactions() }
+            .task(id: retryCount) {
+                await loadTransactions(preservingCurrentData: true)
+            }
+            .alert(
+                "Unable to Refresh",
+                isPresented: Binding(
+                    get: { refreshError != nil },
+                    set: { if !$0 { refreshError = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {
+                    refreshError = nil
+                }
+            } message: {
+                Text(refreshError ?? "Please try again.")
+            }
         }
 
     }
 
+    private func loadTransactions(
+        preservingCurrentData: Bool = false
+    ) async {
 
-    private func loadTransactions() async {
-        state = .loading
+        let previousState = state
+
+        if !preservingCurrentData {
+            state = .loading
+        } else if case .loaded = state {
+            // Keep existing transactions visible.
+        } else {
+            state = .loading
+        }
 
         do {
             let page = try await TransactionService().fetchTransactions()
 
             state = .loaded(page.items)
+            refreshError = nil
 
         } catch {
-            if !Task.isCancelled {
+
+            guard !Task.isCancelled else {
+                return
+            }
+
+            if preservingCurrentData,
+               case .loaded = previousState {
+
+                refreshError = error.localizedDescription
+
+            } else {
+
                 state = .failed(error.localizedDescription)
             }
         }

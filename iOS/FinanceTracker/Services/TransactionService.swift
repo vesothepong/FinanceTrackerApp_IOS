@@ -2,7 +2,6 @@
 import Foundation
 
 struct CreateTransactionRequest: Encodable {
-
     let title: String
     let amount: Decimal
     let categoryId: UUID
@@ -11,7 +10,148 @@ struct CreateTransactionRequest: Encodable {
 
 struct TransactionService {
 
-    private let baseURL = "http://192.168.22.124:5015"
+    // MARK: - Configuration
+
+    private let baseURL = "http://172.20.10.13:5015"
+    private let timeoutInterval: TimeInterval = 15
+
+    // MARK: - API Errors
+
+    private enum APIError: LocalizedError {
+        case invalidResponse
+        case serverError(statusCode: Int, message: String)
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidResponse:
+                return "The server returned an invalid response."
+
+            case .serverError(let statusCode, let message):
+                return "Server error (\(statusCode)): \(message)"
+            }
+        }
+    }
+
+    // MARK: - Request Builder
+
+    private func makeRequest(
+        path: String,
+        method: String,
+        body: Data? = nil
+    ) throws -> URLRequest {
+
+        guard let url = URL(string: "\(baseURL)\(path)") else {
+            throw URLError(.badURL)
+        }
+
+        var request = URLRequest(url: url)
+
+        request.httpMethod = method
+        request.timeoutInterval = timeoutInterval
+
+        request.setValue(
+            "application/json",
+            forHTTPHeaderField: "Accept"
+        )
+
+        if body != nil {
+            request.setValue(
+                "application/json",
+                forHTTPHeaderField: "Content-Type"
+            )
+        }
+
+        request.httpBody = body
+
+        return request
+    }
+
+    // MARK: - Shared Response Handler
+
+    private func send<T: Decodable>(
+        _ request: URLRequest,
+        decoding type: T.Type
+    ) async throws -> T {
+
+        let (data, response) = try await URLSession.shared.data(
+            for: request
+        )
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw APIError.invalidResponse
+        }
+
+        guard (200..<300).contains(httpResponse.statusCode) else {
+            let message = String(
+                data: data,
+                encoding: .utf8
+            ) ?? "Unknown server error"
+
+            throw APIError.serverError(
+                statusCode: httpResponse.statusCode,
+                message: message
+            )
+        }
+
+        return try JSONDecoder().decode(type, from: data)
+    }
+
+    private func sendWithoutDecoding(
+        _ request: URLRequest
+    ) async throws {
+
+        let (data, response) = try await URLSession.shared.data(
+            for: request
+        )
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw APIError.invalidResponse
+        }
+
+        guard (200..<300).contains(httpResponse.statusCode) else {
+            let message = String(
+                data: data,
+                encoding: .utf8
+            ) ?? "Unknown server error"
+
+            throw APIError.serverError(
+                statusCode: httpResponse.statusCode,
+                message: message
+            )
+        }
+    }
+
+    // MARK: - GET Transactions
+
+    func fetchTransactions() async throws -> TransactionPage {
+
+        let request = try makeRequest(
+            path: "/api/transactions",
+            method: "GET"
+        )
+
+        return try await send(
+            request,
+            decoding: TransactionPage.self
+        )
+    }
+
+    // MARK: - GET Categories
+
+    func fetchCategories() async throws -> [TransactionCategory] {
+
+        let request = try makeRequest(
+            path: "/api/categories",
+            method: "GET"
+        )
+
+        return try await send(
+            request,
+            decoding: [TransactionCategory].self
+        )
+    }
+
+    // MARK: - POST Create Transaction
 
     func createTransaction(
         title: String,
@@ -20,24 +160,6 @@ struct TransactionService {
         date: String
     ) async throws -> LedgerTransaction {
 
-        // 1. Create API URL
-        guard let url = URL(
-            string: "\(baseURL)/api/transactions"
-        ) else {
-            throw URLError(.badURL)
-        }
-
-        // 2. Configure HTTP request
-        var request = URLRequest(url: url)
-
-        request.httpMethod = "POST"
-
-        request.setValue(
-            "application/json",
-            forHTTPHeaderField: "Content-Type"
-        )
-
-        // 3. Prepare JSON body
         let body = CreateTransactionRequest(
             title: title,
             amount: amount,
@@ -45,40 +167,22 @@ struct TransactionService {
             date: date
         )
 
-        request.httpBody = try JSONEncoder().encode(body)
+        let bodyData = try JSONEncoder().encode(body)
 
-        // 4. Send request to backend
-        let (data, response) = try await URLSession.shared.data(
-            for: request
+        let request = try makeRequest(
+            path: "/api/transactions",
+            method: "POST",
+            body: bodyData
         )
 
-        // 5. Check HTTP response
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-
-        guard (200..<300).contains(httpResponse.statusCode) else {
-            let errorMessage = String(
-                data: data,
-                encoding: .utf8
-            ) ?? "Unknown server error"
-
-            throw NSError(
-                domain: "TransactionAPI",
-                code: httpResponse.statusCode,
-                userInfo: [
-                    NSLocalizedDescriptionKey: errorMessage
-                ]
-            )
-        }
-
-        // 6. Decode the created transaction
-        return try JSONDecoder().decode(
-            LedgerTransaction.self,
-            from: data
+        return try await send(
+            request,
+            decoding: LedgerTransaction.self
         )
     }
-    
+
+    // MARK: - PUT Update Transaction
+
     func updateTransaction(
         id: UUID,
         title: String,
@@ -87,23 +191,6 @@ struct TransactionService {
         date: String
     ) async throws -> LedgerTransaction {
 
-        // 1. Create API URL using the transaction ID
-        guard let url = URL(
-            string: "\(baseURL)/api/transactions/\(id)"
-        ) else {
-            throw URLError(.badURL)
-        }
-
-        // 2. Configure HTTP request
-        var request = URLRequest(url: url)
-        request.httpMethod = "PUT"
-
-        request.setValue(
-            "application/json",
-            forHTTPHeaderField: "Content-Type"
-        )
-
-        // 3. Prepare JSON body
         let body = UpdateTransactionRequest(
             title: title,
             amount: amount,
@@ -111,168 +198,29 @@ struct TransactionService {
             date: date
         )
 
-        request.httpBody = try JSONEncoder().encode(body)
+        let bodyData = try JSONEncoder().encode(body)
 
-        // 4. Send request to backend
-        let (data, response) = try await URLSession.shared.data(
-            for: request
+        let request = try makeRequest(
+            path: "/api/transactions/\(id)",
+            method: "PUT",
+            body: bodyData
         )
 
-        // 5. Check HTTP response
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-
-        guard (200..<300).contains(httpResponse.statusCode) else {
-            let errorMessage = String(
-                data: data,
-                encoding: .utf8
-            ) ?? "Unknown server error"
-
-            throw NSError(
-                domain: "TransactionAPI",
-                code: httpResponse.statusCode,
-                userInfo: [
-                    NSLocalizedDescriptionKey: errorMessage
-                ]
-            )
-        }
-
-        // 6. Decode updated transaction
-        return try JSONDecoder().decode(
-            LedgerTransaction.self,
-            from: data
+        return try await send(
+            request,
+            decoding: LedgerTransaction.self
         )
     }
-    
-    
+
+    // MARK: - DELETE Transaction
+
     func deleteTransaction(id: UUID) async throws {
 
-        // 1. Create API URL using transaction ID
-        guard let url = URL(
-            string: "\(baseURL)/api/transactions/\(id)"
-        ) else {
-            throw URLError(.badURL)
-        }
-
-        // 2. Configure HTTP request
-        var request = URLRequest(url: url)
-        request.httpMethod = "DELETE"
-
-        // 3. Send DELETE request
-        let (data, response) = try await URLSession.shared.data(
-            for: request
+        let request = try makeRequest(
+            path: "/api/transactions/\(id)",
+            method: "DELETE"
         )
 
-        // 4. Check HTTP response
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-
-        // 5. Check whether deletion was successful
-        guard (200..<300).contains(httpResponse.statusCode) else {
-
-            let errorMessage = String(
-                data: data,
-                encoding: .utf8
-            ) ?? "Unknown server error"
-
-            throw NSError(
-                domain: "TransactionAPI",
-                code: httpResponse.statusCode,
-                userInfo: [
-                    NSLocalizedDescriptionKey: errorMessage
-                ]
-            )
-        }
-
-        print("Transaction deleted successfully!")
+        try await sendWithoutDecoding(request)
     }
-
-
-    
-    func testConnection() async {
-        do {
-            let result = try await createTransaction(
-                title: "Test Coffee",
-                amount: 3.50,
-                categoryId: UUID(
-                    uuidString: "00000000-0000-0000-0000-000000000011"
-                )!,
-                date: "2026-11-25"
-            )
-
-            print("SUCCESS!")
-            print("Transaction ID: \(result.id)")
-            print("Title: \(result.title)")
-            print("Amount: \(result.amount)")
-
-        } catch {
-            print("FAILED!")
-            print("Error: \(error.localizedDescription)")
-        }
-    }
-
-    func fetchTransactions() async throws -> TransactionPage {
-        guard let url = URL(string: "\(baseURL)/api/transactions") else {
-            throw URLError(.badURL)
-        }
-
-        let (data, response) = try await URLSession.shared.data(from: url)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-
-        guard (200..<300).contains(httpResponse.statusCode) else {
-            let errorMessage = String(data: data, encoding: .utf8)
-                ?? "Unknown server error"
-
-            throw NSError(
-                domain: "TransactionAPI",
-                code: httpResponse.statusCode,
-                userInfo: [
-                    NSLocalizedDescriptionKey: errorMessage
-                ]
-            )
-        }
-
-        return try JSONDecoder().decode(TransactionPage.self, from: data)
-    }
-
-    func fetchCategories() async throws -> [TransactionCategory] {
-        // 1. Create API URL
-        guard let url = URL(string: "\(baseURL)/api/categories") else {
-            throw URLError(.badURL)
-        }
-
-        // 2. Send GET request
-        let (data, response) = try await URLSession.shared.data(from: url)
-
-        // 3. Check HTTP response
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-
-        guard (200..<300).contains(httpResponse.statusCode) else {
-            let errorMessage = String(data: data, encoding: .utf8)
-                ?? "Unknown server error"
-
-            throw NSError(
-                domain: "CategoryAPI",
-                code: httpResponse.statusCode,
-                userInfo: [
-                    NSLocalizedDescriptionKey: errorMessage
-                ]
-            )
-        }
-
-        // 4. Decode JSON into Swift models
-        return try JSONDecoder().decode(
-            [TransactionCategory].self,
-            from: data
-        )
-    }
-
-
 }
