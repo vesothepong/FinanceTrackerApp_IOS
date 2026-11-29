@@ -2,7 +2,7 @@
 import SwiftUI
 
 struct AddTransactionView: View {
-
+    @Environment(\.dismiss) private var dismiss
     // MARK: - Form State
 
     @State private var title = ""
@@ -15,9 +15,11 @@ struct AddTransactionView: View {
     
     @State private var isSaving = false
     @State private var errorMessage: String?
-    @State private var showSuccess = false
     @State private var isLoadingCategories = false
 
+    private var selectedCategory: TransactionCategory? {
+        categories.first { $0.id == selectedCategoryID }
+    }
     var body: some View {
         NavigationStack {
             Form {
@@ -38,6 +40,16 @@ struct AddTransactionView: View {
                         ForEach(categories) { category in
                             Text(category.name)
                                 .tag(category.id as UUID?)
+                        }
+                    }
+
+                    if let selectedCategory {
+                        LabeledContent("Transaction Type") {
+                            Text(selectedCategory.type.capitalized)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(
+                                    selectedCategory.type == "income" ? .green : .red
+                                )
                         }
                     }
                 }
@@ -82,11 +94,7 @@ struct AddTransactionView: View {
                     print("Failed to load categories: \(error.localizedDescription)")
                 }
             }
-            .alert("Success", isPresented: $showSuccess) {
-                Button("OK", role: .cancel) { }
-            } message: {
-                Text("Transaction saved successfully!")
-            }
+            
             .alert("Error", isPresented: Binding(
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
@@ -144,7 +152,7 @@ struct AddTransactionView: View {
 
             print("Transaction created successfully: \(result.title)")
 
-            showSuccess = true
+            dismiss()
 
         } catch {
             errorMessage = error.localizedDescription

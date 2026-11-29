@@ -7,6 +7,7 @@ struct LedgerTransaction: Decodable, Identifiable {
     let amount: Decimal
     let type: TransactionType
     let category: String
+    let categoryId: UUID
     let date: String
 
     enum TransactionType: String, Decodable {
