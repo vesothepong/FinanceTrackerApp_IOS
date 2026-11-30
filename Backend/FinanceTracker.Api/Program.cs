@@ -18,6 +18,15 @@ builder.Services.AddScoped<TransactionService>();
 
 var app = builder.Build();
 
+// Apply database migrations
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider
+        .GetRequiredService<LedgerDbContext>();
+
+    await db.Database.MigrateAsync();
+}
+
 // Health check
 app.MapGet("/", () => Results.Ok(new
 {
