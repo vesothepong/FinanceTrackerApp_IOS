@@ -1,9 +1,15 @@
+
 using Microsoft.EntityFrameworkCore;
 using FinanceTracker.Api.DTOs;
+
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("Ledger")
-    ?? throw new InvalidOperationException("Missing the Ledger connection string.");
+// Database connection
+var connectionString =
+    builder.Configuration.GetConnectionString("Ledger")
+    ?? throw new InvalidOperationException(
+        "Missing the Ledger connection string."
+    );
 
 builder.Services.AddDbContext<LedgerDbContext>(options =>
     options.UseNpgsql(connectionString));
@@ -12,6 +18,14 @@ builder.Services.AddScoped<TransactionService>();
 
 var app = builder.Build();
 
+// Health check
+app.MapGet("/", () => Results.Ok(new
+{
+    status = "Healthy",
+    application = "FinanceTracker API"
+}));
+
+// Get transactions
 app.MapGet("/api/transactions", async (
     TransactionService transactionService,
     CancellationToken cancellationToken) =>
@@ -20,7 +34,7 @@ app.MapGet("/api/transactions", async (
         cancellationToken);
 });
 
-//
+// Get categories
 app.MapGet("/api/categories", async (
     TransactionService transactionService,
     CancellationToken cancellationToken) =>
@@ -29,7 +43,7 @@ app.MapGet("/api/categories", async (
         cancellationToken);
 });
 
-
+// Create transaction
 app.MapPost("/api/transactions", async (
     CreateTransactionRequest request,
     TransactionService transactionService,
@@ -39,8 +53,8 @@ app.MapPost("/api/transactions", async (
         request,
         cancellationToken);
 });
-///
 
+// Update transaction
 app.MapPut("/api/transactions/{id:guid}", async (
     Guid id,
     UpdateTransactionRequest request,
@@ -53,6 +67,7 @@ app.MapPut("/api/transactions/{id:guid}", async (
         cancellationToken);
 });
 
+// Delete transaction
 app.MapDelete("/api/transactions/{id:guid}", async (
     Guid id,
     TransactionService transactionService,
@@ -62,6 +77,5 @@ app.MapDelete("/api/transactions/{id:guid}", async (
         id,
         cancellationToken);
 });
-
 
 app.Run();
