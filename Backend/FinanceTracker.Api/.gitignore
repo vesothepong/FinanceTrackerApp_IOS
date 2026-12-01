@@ -2,6 +2,8 @@
 # Build output
 bin/
 obj/
+publish/
+publish.zip
 
 # Visual Studio / VS Code
 .vs/
@@ -16,6 +18,7 @@ appsettings.Development.json
 appsettings.*.Local.json
 .env
 .env.*
+*.publishSettings
 
 # macOS
 .DS_Store
