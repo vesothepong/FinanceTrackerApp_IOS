@@ -14,7 +14,7 @@ struct TransactionService {
 
     // Your Mac's LAN IP. Run the API with --urls "http://0.0.0.0:5015"
     // so the phone can reach it.
-    private let baseURL = "http://localhost:5015"
+    private let baseURL = "https://finanacetracker.runasp.net"
     private let timeoutInterval: TimeInterval = 15
 
     // MARK: - API Errors
